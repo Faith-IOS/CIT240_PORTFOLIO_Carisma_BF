@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pixel Flapper</title>
+    <style>
+        /* --- PIXEL ART STYLING FOR THE WHOLE GAME --- */
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #73A9FF; /* Sky blue background */
+            font-family: 'Pixel', monospace;
+            image-rendering: pixelated; /* Ensures sharp edges */
+        }
+
+        #gameContainer {
+            border: 8px solid #4c2b0e; /* Thick brown border for the screen frame */
+            background-color: #a1d993; /* Ground color base (will be covered by grass/ground layer) */
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        #scoreDisplay {
+            margin-bottom: 10px;
+            font-size: 2em;
+            color: #333;
+            text-shadow: 3px 3px #fff, -3px -3px #fff, 3px -3px #fff, -3px 3px #fff;
+        }
+
+        /* Style for the start/game over screen */
+        #messageOverlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.6); /* Semi-transparent overlay */
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="scoreDisplay">SCORE: 0</div>
+    <!-- Game Canvas (The main game screen) -->
+    <canvas id="gameContainer" width="400" height="600"></canvas>
+
+    <script>
+        // --- GAME CONSTANTS AND SETUP ---
+        const canvas = document.getElementById('gameContainer');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplayElement = document.getElementById('scoreDisplay');
+        
+        // Game Dimensions (Pixel resolution focus)
+        const CANVAS_WIDTH = 400;
+        const CANVAS_HEIGHT = 600;
+
+        // Physics Constants
+        const GRAVITY = 0.7;
+        const JUMP_STRENGTH = -12;
+        const PIPE_SPEED = 5;
+        const PIPE_INTERVAL = 1800; // Milliseconds between new pipes
+
+        // Game State Variables
+        let birdY = CANVAS_HEIGHT / 2;
+        let velocity = 0;
+        let score = 0;
+        let isPlaying = false;
+        let lastPipeTime = 0;
+
+        // Bird representation (simple square)
+        const BIRD_SIZE = 30; 
+        const birdX = 50;
+
+        // Pipes array: { x, topHeight, bottomY }
+        let pipes = [];
+
+
+        // --- CORE GAME FUNCTIONS ---
+
+        /**
+         * Initializes the game state or resets it for a new round.
+         */
+        function initGame() {
+            birdY = CANVAS_HEIGHT / 2;
+            velocity = 0;
+            score = 0;
+            pipes = [];
+            lastPipeTime = performance.now();
+            isPlaying = true;
+            scoreDisplayElement.textContent = "SCORE: 0";
+        }
+
+        /**
+         * Handles the jump mechanics (triggered by click/key press).
+         */
+        function flap() {
+            if (!isPlaying) return;
+            velocity = JUMP_STRENGTH;
+        }
+
+
+        /**
+         * Draws a solid, blocky rectangle for pixel art effect.
+         * @param x - X coordinate.
+         * @param y - Y coordinate.
+         * @param w - Width.
+         * @param h - Height.
+         * @param color - Fill color.
+         */
+        function drawRect(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, w, h);
+        }
+
+        /**
+         * Updates the bird's position based on physics.
+         */
+        function updateBird() {
+            // Apply gravity and update velocity
+            velocity += GRAVITY * 0.8; // Damping factor for smoother feeling
+            birdY += velocity;
+
+            // Check floor and ceiling boundaries (simple collision)
+            const groundLevel = CANVAS_HEIGHT - 50; // Ground height
+            if (birdY + BIRD_SIZE > groundLevel || birdY < 0) {
+                velocity = 0; // Stop vertical movement on impact
+                gameOver();
+                return;
+            }
+
+            // Draw the Bird (Yellow Square)
+            drawRect(birdX, Math.min(Math.max(0, birdY), CANVAS_HEIGHT - BIRD_SIZE), 30, 30, '#FFD700');
+        }
+
+
+        /**
+         * Generates and moves pipes across the screen.
+         * @param timestamp - Current time for timing intervals.
+         */
+        function updatePipes(timestamp) {
+            // 1. Pipe Generation (Time-based spawning)
+            if (timestamp - lastPipeTime > PIPE_INTERVAL && isPlaying) {
+                // Randomize the height of the gap center (leaving room from top/bottom edges)
+                const minGapY = 150;
+                const maxGapY = CANVAS_HEIGHT - 200;
+                const gapCenter = Math.random() * (maxGapY - minGapY) + minGapY;
+
+                // Gap size (fixed for consistency)
+                const gapSize = 180;
+
+                // Calculate top pipe height and bottom start point
+                const topHeight = gapCenter - gapSize / 2;
+                const bottomStart = gapCenter + gapSize / 2;
+
+                pipes.push({
+                    x: CANVAS_WIDTH, // Start off-screen
+                    topHeight: topHeight,
+                    bottomY: bottomStart,
+                    scored: false
+                });
+                lastPipeTime = timestamp;
+            }
+
+            // 2. Move and Draw Pipes
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                const p = pipes[i];
+                p.x -= PIPE_SPEED; // Move pipe left
+
+                // Check if the pipe is off-screen to the left (Clean up)
+                if (p.x + 60 < 0) {
+                    pipes.splice(i, 1);
+                    continue; 
+                }
+
+                // Draw Pipes (Green blocky appearance)
+                const pipeWidth = 60;
+                
+                // Top Pipe: Draw from top edge down to gap start
+                drawRect(p.x, 0, pipeWidth, p.topHeight, '#2e8b57'); 
+
+                // Bottom Pipe: Draw from bottom edge up to gap end
+                const bottomHeight = CANVAS_HEIGHT - p.bottomY;
+                drawRect(p.x, p.bottomY, pipeWidth, bottomHeight, '#2e8b57');
+
+                // Scoring Logic (Check if bird has passed the pipe)
+                if (Math.floor(p.x) <= Math.floor(birdX + 30) && !p.scored) {
+                    score++;
+                    scoreDisplayElement.textContent = SCORE: ${score};
+                    p.scored = true;
+                }
+            }
+        }
+
+        /**
+         * Checks for collision between the bird and all active pipes.
+         */
+        function checkCollision() {
+            const birdBottom = birdY + 30;
+            const birdRight = birdX + 30;
+            
+            // Ground collision handled in updateBird, so we only check pipes here
+
+            for (const p of pipes) {
+                const pipeWidth = 60;
+
+                // AABB Collision Detection: Check if the horizontal positions overlap
+                if (birdRight > p.x && birdX < p.x + pipeWidth) {
+                    
+                    // Vertical collision check 1 (Hitting top pipe)
+                    const hitTop = birdY <= p.topHeight;
+
+                    // Vertical collision check 2 (Hitting bottom pipe)
+                    const hitBottom = birdBottom >= p.bottomY;
+
+                    if ((hitTop || hitBottom) && isPlaying) {
+                        gameOver();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+
+        /**
+         * Main game loop (using requestAnimationFrame for smooth performance).
+         */
+        function gameLoop(timestamp) {
+            // 1. Clear the Canvas (Redraw background first)
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // Draw Background/Sky/Ground Blocks (Pixel Art Look)
+            drawRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT - 50, '#73A9FF'); // Sky
+            drawRect(0, CANVAS_HEIGHT - 50, CANVAS_WIDTH, 50, '#4b8e2d'); // Ground/Grass
+
+            // 2. Update Physics & Draw Bird
+            updateBird();
+
+            // 3. Update Pipes & Draw
+            updatePipes(timestamp);
+
+            // 4. Check for Collision (Must happen after drawing and updating positions)
+            checkCollision();
+
+
+            if (isPlaying) {
+                requestAnimationFrame(gameLoop);
+            } else {
+                // Game is over, stop the loop
+            }
+        }
+
+        /**
+         * Handles game ending state.
+         */
+        function gameOver() {
+            isPlaying = false;
+            
+            // Display Game Over Message
+            const overlay = document.createElement('div');
+            overlay.id = 'messageOverlay';
+            overlay.innerHTML = `
+                <h1>GAME OVER</h1>
+                <p>Final Score: ${score}</p>
+                <button onclick="restartGame()" style="padding: 10px 20px; font-size: 1.2em; margin-top: 20px;">Restart</button>
+            `;
+            document.body.appendChild(overlay);
+
+        }
+
+        /**
+         * Resets and restarts the game when the overlay button is clicked.
+         */
+        function restartGame() {
+            // Remove the overlay first
+            const existingOverlay = document.getElementById('messageOverlay');
+            if (existingOverlay) {
+                existingOverlay.remove();
+            }
+
+            initGame();
+            gameLoop(); // Restart the game loop
+        }
+
+
+        // --- EVENT LISTENERS ---
+
+        // Trigger flap on mouse click anywhere in the game area
+        canvas.addEventListener('click', flap);
+        
+        // Trigger flap on Spacebar or Up Arrow key press
+        window.addEventListener('keydown', (e) => {
+            if (e.key === ' ', e.key === 'ArrowUp' && isPlaying) {
+                flap();
+            }
+        });
+
+
+        // --- STARTUP ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initGame(); // Set initial state
+            gameLoop(); // Start the game loop immediately
+        });
+
+    </script>
+</body>
+</html>

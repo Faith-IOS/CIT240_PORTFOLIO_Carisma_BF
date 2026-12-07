@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FurEver Pawmily — Pet Adoption &amp; Payment</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="pets">Adoptable Pets</button>
+      <button type="button" class="tab-btn" data-tab="requests">Adoption Requests</button>
+      <button type="button" class="tab-btn" data-tab="chat">Adopter–Owner Chat</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('furever_pawmily');
+    let db = null;
+    let activeTab = 'pets';
+    let speciesFilter = 'All';
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Available Pets</div><div class="kpi-value">${db.pets.filter((p) => p.status === 'available').length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Adoption Requests</div><div class="kpi-value">${db.requests.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Chat Messages</div><div class="kpi-value">${db.messages.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">PayMongo Records</div><div class="kpi-value">${db.payments.length}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'pets') {
+        const list = db.pets.filter((p) => speciesFilter === 'All' || p.species === speciesFilter);
+        root.innerHTML = kpis + `
+          <div class="card" style="margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div><h2 style="margin:0;">Pet Profiles &amp; Health Records</h2><p class="muted" style="margin:0;">Persisted in SQLite from <code>furever_pawmily.sql</code> schema</p></div>
+            <div style="display:flex; gap:0.4rem;">
+              ${['All', 'Dog', 'Cat'].map((s) => `<button type="button" class="tab-btn ${speciesFilter === s ? 'is-active' : ''}" data-species="${s}">${s}</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid-3">
+            ${list.map((p) => `
+              <article class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong>${escapeHtml(p.species)} · ${escapeHtml(p.sex)}</strong>
+                  <span class="pill pill-${p.status}">${p.status}</span>
+                </div>
+                <h3 style="margin-top:0.4rem;">${escapeHtml(p.name)} (${p.age} ${escapeHtml(p.age_unit)})</h3>
+                <p class="muted">${escapeHtml(p.breed)} · ${p.is_for_sale ? `Rehoming fee ₱${Number(p.price).toLocaleString()}` : 'Free Adoption'}</p>
+                <p style="font-size:0.84rem;">
+                  Vaccinated: <strong>${p.vaccinated}</strong> · Dewormed: <strong>${p.dewormed}</strong> · Neutered: <strong>${p.neutered}</strong><br />
+                  ${escapeHtml(p.medical_notes)}
+                </p>
+                <button type="button" class="btn btn-primary" data-adopt="${p.id}" ${p.status !== 'available' ? 'disabled' : ''}>
+                  ${p.status === 'available' ? (p.is_for_sale ? 'Request & Pay (PayMongo Demo)' : 'Apply to Adopt') : 'Adopted'}
+                </button>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      } else if (activeTab === 'requests') {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <h2>Adoption Requests &amp; Agreements</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Pet</th><th>Adopter</th><th>Agreement</th><th>Status</th><th>Owner Action</th></tr></thead>
+                <tbody>
+                  ${db.requests.map((r) => {
+                    const pet = db.pets.find((p) => p.id === r.pet_id);
+                    return `
+                      <tr>
+                        <td><strong>${escapeHtml(pet?.name || r.pet_id)}</strong></td>
+                        <td>${escapeHtml(r.adopter)}</td>
+                        <td>${r.agreed ? 'Signed' : 'Pending'}</td>
+                        <td><span class="pill pill-${r.status}">${r.status}</span></td>
+                        <td style="display:flex; gap:0.3rem;">
+                          <button type="button" class="btn btn-sage" data-req-act="${r.id}:approved" ${r.status !== 'pending' ? 'disabled' : ''}>Approve</button>
+                          <button type="button" class="btn btn-blush" data-req-act="${r.id}:rejected" ${r.status !== 'pending' ? 'disabled' : ''}>Reject</button>
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      } else {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <h2>Adopter–Owner Chat (<code>chats</code> &amp; <code>messages</code>)</h2>
+            <div style="display:grid; gap:0.6rem; margin-bottom:1rem; max-height:280px; overflow-y:auto;">
+              ${db.messages.map((m) => `
+                <div style="padding:0.7rem 0.9rem; border-radius:14px; background:${m.sender === 'Adopter' ? 'var(--lavender-soft)' : 'var(--bg-cream)'};">
+                  <strong>${escapeHtml(m.sender)}</strong> <small class="muted">${escapeHtml(m.time)}</small>
+                  <div>${escapeHtml(m.message)}</div>
+                </div>
+              `).join('')}
+            </div>
+            <form id="chat-form" style="display:flex; gap:0.5rem;">
+              <input id="chat-input" required placeholder="Type a message to the pet owner..." style="flex:1; padding:0.55rem 0.85rem; border-radius:999px; border:1px solid var(--border-soft);" />
+              <button type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </section>
+        `;
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'chat-form') return;
+      e.preventDefault();
+      try {
+        const res = await api.action({ type: 'send_message', message: document.getElementById('chat-input').value.trim() });
+        db = res.state;
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      const sp = e.target.closest('[data-species]');
+      if (sp) { speciesFilter = sp.dataset.species; render(); return; }
+
+      try {
+        const ad = e.target.closest('[data-adopt]');
+        if (ad) {
+          const res = await api.action({ type: 'adopt', petId: Number(ad.dataset.adopt) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const act = e.target.closest('[data-req-act]');
+        if (act) {
+          const [requestId, status] = act.dataset.reqAct.split(':');
+          const res = await api.action({ type: 'request_status', requestId: Number(requestId), status });
+          db = res.state;
+          showToast(res.message);
+          render();
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    renderTopbar({
+      title: 'FurEver Pawmily',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

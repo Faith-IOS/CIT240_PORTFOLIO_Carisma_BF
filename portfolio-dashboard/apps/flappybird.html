@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Flapper · Flappy Bird Game</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+  <style>
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .game-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #73A9FF;
+      border-radius: 20px;
+      padding: 1rem;
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-soft);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #scoreDisplay {
+      margin-bottom: 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #2b2834;
+      background: rgba(255, 255, 255, 0.86);
+      padding: 0.25rem 0.9rem;
+      border-radius: 999px;
+    }
+
+    #gameContainer {
+      border: 6px solid #4c2b0e;
+      background-color: #73A9FF;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+      border-radius: 8px;
+      max-width: 100%;
+      height: auto;
+      cursor: pointer;
+    }
+
+    .game-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 21, 34, 0.72);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1.5rem;
+      gap: 0.65rem;
+    }
+
+    .game-overlay[hidden] {
+      display: none;
+    }
+
+    @media (max-width: 860px) {
+      .game-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+
+  <main class="container">
+    <div class="game-layout">
+      <section class="game-stage" aria-label="Pixel Flapper Canvas">
+        <div id="scoreDisplay">SCORE: 0</div>
+        <canvas id="gameContainer" width="400" height="540"></canvas>
+
+        <div class="game-overlay" id="startOverlay">
+          <h2 style="margin:0; font-family:var(--font-display);">Pixel Flapper</h2>
+          <p style="margin:0; font-size:0.9rem; max-width:260px;">
+            Click the canvas or press <strong>Space</strong> / <strong>Arrow Up</strong> to flap through the pipes.
+          </p>
+          <button type="button" class="btn btn-primary" id="startBtn">Start Game</button>
+        </div>
+
+        <div class="game-overlay" id="gameOverOverlay" hidden>
+          <h2 style="margin:0; font-family:var(--font-display);">Game Over</h2>
+          <p id="finalScoreText" style="margin:0; font-size:1rem;">Final Score: 0</p>
+          <button type="button" class="btn btn-primary" id="restartBtn">Play Again</button>
+        </div>
+      </section>
+
+      <aside style="display:grid; gap:1rem;">
+        <section class="card">
+          <h2>About Pixel Flapper</h2>
+          <p class="muted">
+            Interactive HTML5 Canvas arcade game from <code>/flappybird/index.html</code> featuring gravity physics,
+            timed green pipe generation, AABB collision detection, and live score tracking.
+          </p>
+          <ul style="margin:0.5rem 0 0; padding-left:1.2rem; color:var(--ink-secondary); font-size:0.9rem;">
+            <li><strong>Controls:</strong> Click / Tap on canvas, <code>Space</code>, or <code>↑</code> Arrow</li>
+            <li><strong>Best Score (Session):</strong> <span id="bestScore">0</span></li>
+            <li><strong>Original File:</strong> Preserved untouched at <code>flappybird/index.html</code></li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h3>Technical Notes</h3>
+          <p class="muted" style="margin:0;">
+            This runner preserves your original canvas mechanics (<code>GRAVITY</code>, <code>JUMP_STRENGTH</code>,
+            <code>PIPE_SPEED</code>, <code>requestAnimationFrame</code>) while fixing the missing template-literal backticks
+            on line 197 and keyboard check on line 302 of the original file so it plays smoothly in the browser without
+            altering your original workspace source.
+          </p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module">
+    import { renderTopbar } from './app-shell.js';
+
+    renderTopbar({
+      title: 'Pixel Flapper (Flappy Bird)',
+      badge: 'HTML5 Canvas Game',
+    });
+
+    const canvas = document.getElementById('gameContainer');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplayElement = document.getElementById('scoreDisplay');
+    const bestScoreEl = document.getElementById('bestScore');
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalScoreText = document.getElementById('finalScoreText');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const CANVAS_WIDTH = canvas.width;
+    const CANVAS_HEIGHT = canvas.height;
+    const GRAVITY = 0.7;
+    const JUMP_STRENGTH = -10.5;
+    const PIPE_SPEED = 4.2;
+    const PIPE_INTERVAL = 1700;
+    const BIRD_SIZE = 30;
+    const birdX = 56;
+
+    let birdY = CANVAS_HEIGHT / 2;
+    let velocity = 0;
+    let score = 0;
+    let bestScore = 0;
+    let isPlaying = false;
+    let lastPipeTime = 0;
+    let pipes = [];
+    let rafId = null;
+
+    function drawRect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    function drawIdleScene() {
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      drawRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT - 50, '#73A9FF');
+      drawRect(0, CANVAS_HEIGHT - 50, CANVAS_WIDTH, 50, '#4b8e2d');
+      drawRect(birdX, CANVAS_HEIGHT / 2 - 15, BIRD_SIZE, BIRD_SIZE, '#FFD700');
+    }
+
+    function initGame() {
+      birdY = CANVAS_HEIGHT / 2 - 15;
+      velocity = 0;
+      score = 0;
+      pipes = [];
+      lastPipeTime = performance.now();
+      isPlaying = true;
+      scoreDisplayElement.textContent = 'SCORE: 0';
+      startOverlay.hidden = true;
+      gameOverOverlay.hidden = true;
+    }
+
+    function flap() {
+      if (!isPlaying) return;
+      velocity = JUMP_STRENGTH;
+    }
+
+    function gameOver() {
+      isPlaying = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (score > bestScore) {
+        bestScore = score;
+        bestScoreEl.textContent = String(bestScore);
+      }
+      finalScoreText.textContent = `Final Score: ${score}`;
+      gameOverOverlay.hidden = false;
+    }
+
+    function updateBird() {
+      velocity += GRAVITY * 0.8;
+      birdY += velocity;
+
+      const groundLevel = CANVAS_HEIGHT - 50;
+      if (birdY + BIRD_SIZE > groundLevel || birdY < 0) {
+        velocity = 0;
+        gameOver();
+        return;
+      }
+
+      drawRect(birdX, Math.min(Math.max(0, birdY), CANVAS_HEIGHT - BIRD_SIZE), BIRD_SIZE, BIRD_SIZE, '#FFD700');
+    }
+
+    function updatePipes(timestamp) {
+      if (timestamp - lastPipeTime > PIPE_INTERVAL && isPlaying) {
+        const minGapY = 140;
+        const maxGapY = CANVAS_HEIGHT - 190;
+        const gapCenter = Math.random() * (maxGapY - minGapY) + minGapY;
+        const gapSize = 165;
+
+        pipes.push({
+          x: CANVAS_WIDTH,
+          topHeight: gapCenter - gapSize / 2,
+          bottomY: gapCenter + gapSize / 2,
+          scored: false,
+        });
+        lastPipeTime = timestamp;
+      }
+
+      const pipeWidth = 58;
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= PIPE_SPEED;
+
+        if (p.x + pipeWidth < 0) {
+          pipes.splice(i, 1);
+          continue;
+        }
+
+        drawRect(p.x, 0, pipeWidth, p.topHeight, '#2e8b57');
+        drawRect(p.x, p.bottomY, pipeWidth, CANVAS_HEIGHT - 50 - p.bottomY, '#2e8b57');
+
+        if (Math.floor(p.x + pipeWidth) <= birdX && !p.scored) {
+          score++;
+          scoreDisplayElement.textContent = `SCORE: ${score}`;
+          p.scored = true;
+        }
+      }
+    }
+
+    function checkCollision() {
+      const birdBottom = birdY + BIRD_SIZE;
+      const birdRight = birdX + BIRD_SIZE;
+      const pipeWidth = 58;
+
+      for (const p of pipes) {
+        if (birdRight > p.x && birdX < p.x + pipeWidth) {
+          if ((birdY <= p.topHeight || birdBottom >= p.bottomY) && isPlaying) {
+            gameOver();
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function gameLoop(timestamp) {
+      if (!isPlaying) return;
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      drawRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT - 50, '#73A9FF');
+      drawRect(0, CANVAS_HEIGHT - 50, CANVAS_WIDTH, 50, '#4b8e2d');
+
+      updateBird();
+      if (!isPlaying) return;
+      updatePipes(timestamp);
+      checkCollision();
+
+      if (isPlaying) {
+        rafId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function start() {
+      initGame();
+      rafId = requestAnimationFrame(gameLoop);
+    }
+
+    startBtn.addEventListener('click', start);
+    restartBtn.addEventListener('click', start);
+    canvas.addEventListener('click', flap);
+    window.addEventListener('keydown', (e) => {
+      if ((e.key === ' ' || e.key === 'ArrowUp') && isPlaying) {
+        e.preventDefault();
+        flap();
+      }
+    });
+
+    drawIdleScene();
+  </script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Cebu Educational Tour stories, reflections, and photo gallery — Beverly Faith P. Carisma." />
+  <title>Cebu Educational Tour · Stories &amp; Gallery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./src/styles/main.css" />
+  <link rel="stylesheet" href="./src/styles/cebu-tour.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to tour stories</a>
+
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a href="./index.html" class="brand" aria-label="Back to Main Portfolio">
+        <span class="brand-badge" aria-hidden="true">←</span>
+        <span class="brand-text">Back to Portfolio</span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Tour navigation">
+        <a href="./index.html#projects" class="nav-link">Projects</a>
+        <a href="./index.html#about" class="nav-link">About Me</a>
+        <a href="./index.html#contact" class="nav-link">Contacts</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="tour-hero" aria-labelledby="tour-title">
+      <div class="container">
+        <div class="tour-hero-card" id="tour-intro-card">
+          <div>
+            <span class="section-tag tag-blush">Educational Tour Journal</span>
+            <h1 id="tour-title" class="hero-title" style="margin-top:0.55rem;">
+              Loading Cebu Tour...
+            </h1>
+            <p class="hero-subtitle" id="tour-intro-text" style="margin-bottom:0.85rem;"></p>
+
+            <div style="display:flex; gap:0.55rem; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-mini" id="edit-intro-btn">Edit Intro Story</button>
+            </div>
+            <div id="intro-editor-slot"></div>
+
+            <div class="tour-route-badges" aria-label="Tour itinerary highlights">
+              <span class="soft-chip chip-lavender">Iloilo → Cebu</span>
+              <span class="soft-chip chip-sage">Tech &amp; Campus Visits</span>
+              <span class="soft-chip chip-blush">Heritage &amp; Ocean Park</span>
+              <span class="soft-chip chip-cream">Day 0 – Day 5</span>
+            </div>
+          </div>
+
+          <aside class="tour-stats-grid" id="tour-stats-grid" aria-label="Gallery summary">
+            <!-- Populated dynamically -->
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" aria-label="Tour days filter and chapters">
+      <div class="tour-toolbar">
+        <div class="filter-pills" id="day-filter-pills" role="group" aria-label="Filter tour by day">
+          <!-- Populated dynamically -->
+        </div>
+        <span style="font-size:0.84rem; color:var(--ink-muted);">
+          Tip: Click any photo to enlarge &amp; add captions, or click <strong>Edit Story</strong> on any chapter.
+        </span>
+      </div>
+
+      <div class="day-chapters" id="day-chapters">
+        <div class="day-chapter">Loading tour photos and stories...</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>BSIT Cebu Educational Tour · Stories &amp; Memories saved locally to SQLite.</p>
+      <a href="#top" class="back-to-top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <!-- Photo Lightbox Modal -->
+  <div class="lightbox-backdrop" id="lightbox-backdrop" hidden aria-hidden="true">
+    <div class="lightbox-dialog" id="lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" tabindex="-1">
+      <header class="lightbox-head">
+        <div>
+          <span class="modal-folder-badge" id="lightbox-location"></span>
+          <h2 id="lightbox-title" style="margin:0; font-family:var(--font-display); font-size:1.15rem;">Photo Memory</h2>
+        </div>
+        <button type="button" class="modal-close" id="lightbox-close" aria-label="Close photo viewer">✕</button>
+      </header>
+
+      <div class="lightbox-stage">
+        <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous photo">‹</button>
+        <img id="lightbox-img" src="" alt="" />
+        <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next photo">›</button>
+      </div>
+
+      <div class="lightbox-footer">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+          <p id="lightbox-story" style="margin:0; font-size:0.93rem; color:var(--ink-secondary); white-space:pre-line;"></p>
+          <button type="button" class="btn-mini" id="lightbox-edit-btn">Edit Photo Caption</button>
+        </div>
+        <div id="lightbox-editor-slot"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tour-toast" id="tour-toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module">
+    import { escapeHtml } from './src/utils/dom.js';
+
+    let tourData = null;
+    let activeDay = 'all';
+    let editingKey = null;
+    let flatPhotos = [];
+    let currentLightboxIdx = -1;
+    let lastFocusedEl = null;
+
+    const ACCENTS = ['lavender', 'blush', 'sage'];
+
+    function showToast(msg) {
+      const toast = document.getElementById('tour-toast');
+      toast.textContent = msg;
+      toast.hidden = false;
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.hidden = true;
+      }, 2400);
+    }
+
+    async function fetchTour() {
+      const res = await fetch('/api/apps/cebu_tour');
+      if (!res.ok) throw new Error('Could not load Cebu tour data.');
+      return res.json();
+    }
+
+    async function saveStory(storyKey, title, story) {
+      const res = await fetch('/api/apps/cebu_tour/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'save_story', storyKey, title, story }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Failed to save story.');
+      tourData = payload.state;
+      editingKey = null;
+      render();
+      showToast('Story saved!');
+    }
+
+    function getStory(key, fallbackTitle = '', fallbackStory = '') {
+      const entry = tourData?.stories?.[key];
+      return {
+        title: entry?.title || fallbackTitle,
+        story: entry?.story || fallbackStory,
+        hasCustom: Boolean(entry?.story),
+      };
+    }
+
+    function renderEditor(storyKey, currentTitle, currentStory, { showTitle = true, placeholder = 'Write your story from this moment...' } = {}) {
+      return `
+        <form class="story-editor" data-story-form="${escapeHtml(storyKey)}">
+          ${showTitle
+            ? `<input type="text" name="title" value="${escapeHtml(currentTitle)}" placeholder="Chapter or stop title" />`
+            : `<input type="hidden" name="title" value="${escapeHtml(currentTitle)}" />`}
+          <textarea name="story" placeholder="${escapeHtml(placeholder)}">${escapeHtml(currentStory)}</textarea>
+          <div class="story-editor-actions">
+            <button type="submit" class="btn btn-primary" style="padding:0.45rem 1rem; font-size:0.84rem;">Save Story</button>
+            <button type="button" class="btn btn-ghost" data-cancel-edit style="padding:0.45rem 1rem; font-size:0.84rem;">Cancel</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderIntro() {
+      const intro = getStory(
+        'intro',
+        'Our BSIT Cebu Educational Tour',
+        'A multi-day educational journey from Iloilo to Cebu.'
+      );
+      document.getElementById('tour-title').textContent = intro.title;
+      document.getElementById('tour-intro-text').textContent = intro.story;
+
+      const slot = document.getElementById('intro-editor-slot');
+      slot.innerHTML =
+        editingKey === 'intro'
+          ? renderEditor('intro', intro.title, intro.story, {
+              showTitle: true,
+              placeholder: 'Write an introduction to your Cebu educational tour...',
+            })
+          : '';
+
+      const { stats } = tourData;
+      document.getElementById('tour-stats-grid').innerHTML = `
+        <div class="tour-stat-tile"><span>Tour Days</span><strong>${stats.days}</strong></div>
+        <div class="tour-stat-tile"><span>Stops &amp; Visits</span><strong>${stats.stops}</strong></div>
+        <div class="tour-stat-tile"><span>Photos</span><strong>${stats.photos}</strong></div>
+        <div class="tour-stat-tile"><span>Videos</span><strong>${stats.videos}</strong></div>
+      `;
+    }
+
+    function renderFilters() {
+      const pills = [
+        { id: 'all', label: `All Days (${tourData.days.length})` },
+        ...tourData.days.map((d) => ({
+          id: d.dayName,
+          label: `${d.dayName} (${d.stops.reduce((sum, s) => sum + s.media.length, 0)})`,
+        })),
+      ];
+
+      document.getElementById('day-filter-pills').innerHTML = pills
+        .map(
+          (p) => `
+          <button
+            type="button"
+            class="filter-btn ${activeDay === p.id ? 'is-active' : ''}"
+            data-day-filter="${escapeHtml(p.id)}"
+            aria-pressed="${String(activeDay === p.id)}"
+          >
+            ${escapeHtml(p.label)}
+          </button>`
+        )
+        .join('');
+    }
+
+    function renderChapters() {
+      flatPhotos = [];
+      const visibleDays =
+        activeDay === 'all'
+          ? tourData.days
+          : tourData.days.filter((d) => d.dayName === activeDay);
+
+      if (visibleDays.length === 0) {
+        document.getElementById('day-chapters').innerHTML =
+          '<div class="empty-state">No photos found in <code>pics from cebu/</code>.</div>';
+        return;
+      }
+
+      document.getElementById('day-chapters').innerHTML = visibleDays
+        .map((day, idx) => {
+          const accent = ACCENTS[idx % ACCENTS.length];
+          const dayInfo = getStory(day.key, day.dayName, 'Click "Edit Story" to share your story for this day.');
+
+          const stopsHtml = day.stops
+            .map((stop) => {
+              const stopInfo = getStory(stop.key, stop.name, '');
+              const mediaHtml = stop.media
+                .map((m) => {
+                  const mediaStory = getStory(m.key, stop.name, '');
+                  if (m.type === 'video') {
+                    return `
+                      <figure class="media-card">
+                        <video class="media-video" controls preload="metadata" src="${escapeHtml(m.url)}"></video>
+                        <figcaption class="media-caption">
+                          <span class="media-caption-text">${escapeHtml(mediaStory.story || 'Video clip')}</span>
+                          <span class="stop-count">MP4</span>
+                        </figcaption>
+                      </figure>
+                    `;
+                  }
+
+                  const photoIndex = flatPhotos.length;
+                  flatPhotos.push({
+                    ...m,
+                    dayName: day.dayName,
+                    stopName: stop.name,
+                  });
+
+                  return `
+                    <figure class="media-card">
+                      <button
+                        type="button"
+                        class="media-thumb-btn"
+                        data-open-photo="${photoIndex}"
+                        aria-label="View photo from ${escapeHtml(day.dayName)} - ${escapeHtml(stop.name)}"
+                      >
+                        <img src="${escapeHtml(m.url)}" alt="${escapeHtml(day.dayName)} - ${escapeHtml(stop.name)}" loading="lazy" />
+                      </button>
+                      <figcaption class="media-caption">
+                        <span class="media-caption-text">${escapeHtml(mediaStory.story || stop.name)}</span>
+                        <button type="button" class="btn-mini btn-mini-ghost" data-open-photo="${photoIndex}" style="padding:0.15rem 0.5rem; font-size:0.72rem;">
+                          View
+                        </button>
+                      </figcaption>
+                    </figure>
+                  `;
+                })
+                .join('');
+
+              return `
+                <section class="stop-block" id="stop-${escapeHtml(stop.key)}">
+                  <div class="stop-head">
+                    <div class="stop-title-row">
+                      <h3 class="stop-title">${escapeHtml(stopInfo.title || stop.name)}</h3>
+                      <span class="stop-count">${stop.media.length} ${stop.media.length === 1 ? 'item' : 'items'}</span>
+                    </div>
+                    <button type="button" class="btn-mini" data-edit-story="${escapeHtml(stop.key)}" data-default-title="${escapeHtml(stop.name)}">
+                      ${stopInfo.hasCustom ? 'Edit Story' : '+ Add Story'}
+                    </button>
+                  </div>
+
+                  ${editingKey === stop.key
+                    ? renderEditor(stop.key, stopInfo.title || stop.name, stopInfo.story, {
+                        showTitle: true,
+                        placeholder: `Tell the story of what happened at ${stop.name}...`,
+                      })
+                    : `<p class="stop-story ${stopInfo.hasCustom ? '' : 'is-placeholder'}">${escapeHtml(
+                        stopInfo.story || `No story written yet for ${stop.name}. Click "+ Add Story" to tell your memories from this stop.`
+                      )}</p>`}
+
+                  <div class="media-grid">${mediaHtml}</div>
+                </section>
+              `;
+            })
+            .join('');
+
+          return `
+            <article class="day-chapter" data-accent="${accent}" id="${escapeHtml(day.dayName.replace(/\s+/g, '-'))}">
+              <div class="day-chapter-head">
+                <div>
+                  <span class="day-badge">${escapeHtml(day.dayName)}</span>
+                  <h2 class="day-title">${escapeHtml(dayInfo.title)}</h2>
+                  ${editingKey === day.key
+                    ? ''
+                    : `<p class="day-story">${escapeHtml(dayInfo.story)}</p>`}
+                </div>
+                <button type="button" class="btn-mini" data-edit-story="${escapeHtml(day.key)}" data-default-title="${escapeHtml(day.dayName)}">
+                  Edit Day Story
+                </button>
+              </div>
+
+              ${editingKey === day.key
+                ? renderEditor(day.key, dayInfo.title, dayInfo.story, {
+                    showTitle: true,
+                    placeholder: `Write your overall story for ${day.dayName}...`,
+                  })
+                : ''}
+
+              <div class="stops-stack">${stopsHtml}</div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderLightbox(editingCaption = false) {
+      if (currentLightboxIdx < 0 || currentLightboxIdx >= flatPhotos.length) return;
+      const item = flatPhotos[currentLightboxIdx];
+      const cap = getStory(item.key, `${item.dayName} · ${item.stopName}`, '');
+
+      document.getElementById('lightbox-location').textContent = `${item.dayName} / ${item.stopName}`;
+      document.getElementById('lightbox-title').textContent = `${item.stopName} (${currentLightboxIdx + 1} / ${flatPhotos.length})`;
+      const img = document.getElementById('lightbox-img');
+      img.src = item.url;
+      img.alt = `${item.dayName} - ${item.stopName}`;
+
+      const storyEl = document.getElementById('lightbox-story');
+      storyEl.textContent = cap.story || 'No caption yet — click "Edit Photo Caption" to add the story behind this shot.';
+
+      const editorSlot = document.getElementById('lightbox-editor-slot');
+      editorSlot.innerHTML = editingCaption
+        ? `
+          <form class="story-editor" id="lightbox-caption-form" style="margin:0;">
+            <textarea name="story" placeholder="What happened in this photo?">${escapeHtml(cap.story)}</textarea>
+            <div class="story-editor-actions">
+              <button type="submit" class="btn btn-primary" style="padding:0.4rem 0.95rem; font-size:0.84rem;">Save Caption</button>
+              <button type="button" class="btn btn-ghost" id="lightbox-cancel-edit" style="padding:0.4rem 0.95rem; font-size:0.84rem;">Cancel</button>
+            </div>
+          </form>
+        `
+        : '';
+    }
+
+    function openLightbox(index, triggerEl) {
+      currentLightboxIdx = index;
+      lastFocusedEl = triggerEl || document.activeElement;
+      renderLightbox(false);
+      const backdrop = document.getElementById('lightbox-backdrop');
+      backdrop.hidden = false;
+      backdrop.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      document.getElementById('lightbox-dialog').focus();
+    }
+
+    function closeLightbox() {
+      const backdrop = document.getElementById('lightbox-backdrop');
+      backdrop.hidden = true;
+      backdrop.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+        lastFocusedEl.focus();
+      }
+    }
+
+    function render() {
+      if (!tourData) return;
+      renderIntro();
+      renderFilters();
+      renderChapters();
+    }
+
+    document.getElementById('edit-intro-btn').addEventListener('click', () => {
+      editingKey = editingKey === 'intro' ? null : 'intro';
+      render();
+    });
+
+    document.getElementById('day-filter-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-day-filter]');
+      if (!btn) return;
+      activeDay = btn.dataset.dayFilter;
+      editingKey = null;
+      render();
+    });
+
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-story]');
+      if (editBtn) {
+        const key = editBtn.dataset.editStory;
+        editingKey = editingKey === key ? null : key;
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-cancel-edit]')) {
+        editingKey = null;
+        render();
+        return;
+      }
+
+      const photoBtn = e.target.closest('[data-open-photo]');
+      if (photoBtn) {
+        openLightbox(Number(photoBtn.dataset.openPhoto), photoBtn);
+      }
+    });
+
+    document.addEventListener('submit', async (e) => {
+      const form = e.target.closest('[data-story-form]');
+      if (form) {
+        e.preventDefault();
+        const fd = new FormData(form);
+        try {
+          await saveStory(form.dataset.storyForm, fd.get('title'), fd.get('story'));
+        } catch (err) {
+          showToast(err.message);
+        }
+        return;
+      }
+
+      if (e.target.id === 'lightbox-caption-form') {
+        e.preventDefault();
+        const item = flatPhotos[currentLightboxIdx];
+        if (!item) return;
+        const fd = new FormData(e.target);
+        try {
+          await saveStory(item.key, `${item.dayName} · ${item.stopName}`, fd.get('story'));
+          renderLightbox(false);
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+    });
+
+    document.getElementById('lightbox-edit-btn').addEventListener('click', () => renderLightbox(true));
+    document.getElementById('lightbox-editor-slot').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-cancel-edit') renderLightbox(false);
+    });
+    document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-backdrop') closeLightbox();
+    });
+    document.getElementById('lightbox-prev').addEventListener('click', () => {
+      if (flatPhotos.length === 0) return;
+      currentLightboxIdx = (currentLightboxIdx - 1 + flatPhotos.length) % flatPhotos.length;
+      renderLightbox(false);
+    });
+    document.getElementById('lightbox-next').addEventListener('click', () => {
+      if (flatPhotos.length === 0) return;
+      currentLightboxIdx = (currentLightboxIdx + 1) % flatPhotos.length;
+      renderLightbox(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const backdrop = document.getElementById('lightbox-backdrop');
+      if (backdrop.hidden) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') document.getElementById('lightbox-prev').click();
+      if (e.key === 'ArrowRight') document.getElementById('lightbox-next').click();
+    });
+
+    tourData = await fetchTour();
+    render();
+  </script>
+</body>
+</html>

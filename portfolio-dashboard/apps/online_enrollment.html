@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Student Enrollment System</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="enroll">Enroll Student</button>
+      <button type="button" class="tab-btn" data-tab="payments">Payments &amp; Events</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('online_enrollment');
+    let db = null;
+    let activeTab = 'enroll';
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Students</div><div class="kpi-value">${db.students.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Enrollments</div><div class="kpi-value">${db.enrollments.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Paid Accounts</div><div class="kpi-value">${db.payments.filter((p) => p.status === 'paid').length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">System Events</div><div class="kpi-value">${db.events.length}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'enroll') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <form class="card" id="enroll-form">
+              <h2>New Subject Enrollment</h2>
+              <p class="muted">Persisted in SQLite from <code>online_enrollment.sql</code> schema</p>
+              <div class="field"><label for="st-select">Student (<code>students</code>)</label>
+                <select id="st-select">${db.students.map((s) => `<option value="${s.id}">${escapeHtml(s.student_number)} — ${escapeHtml(s.name)} (${escapeHtml(s.section)})</option>`).join('')}</select>
+              </div>
+              <div class="field"><label for="st-subj">Subject</label>
+                <input id="st-subj" required placeholder="e.g., CIT 238" />
+              </div>
+              <div class="field"><label for="st-amt">Assessment Fee (₱)</label>
+                <input id="st-amt" type="number" min="500" value="4500" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Submit Enrollment</button>
+            </form>
+            <section class="card">
+              <h2>Enrollment Records (<code>enrollments</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Student</th><th>Subject</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${db.enrollments.map((en) => {
+                      const st = db.students.find((s) => s.id === en.student_id);
+                      return `<tr><td><strong>${escapeHtml(st?.name || '')}</strong><br /><small class="muted">${escapeHtml(st?.section || '')}</small></td><td>${escapeHtml(en.subject)}</td><td><span class="pill pill-${en.status === 'paid' ? 'Paid' : 'Pending'}">${escapeHtml(en.status)}</span></td></tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      } else {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Payments (<code>payments</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Enrollment #</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.payments.map((p) => `
+                      <tr>
+                        <td>#${p.enrollment_id}</td>
+                        <td>₱${Number(p.amount).toLocaleString()}</td>
+                        <td><span class="pill pill-${p.status === 'paid' ? 'Paid' : 'Pending'}">${escapeHtml(p.status)}</span></td>
+                        <td>
+                          ${p.status === 'pending'
+                            ? `<button type="button" class="btn btn-sage" data-pay="${p.id}">Mark Paid</button>`
+                            : '<span class="muted">Settled</span>'}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Event Log (<code>events</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Event Type</th><th>Ref ID</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${db.events.map((ev) => `<tr><td><code>${escapeHtml(ev.event_type)}</code></td><td>#${ev.reference_id}</td><td><span class="pill pill-Approved">${escapeHtml(ev.status)}</span></td></tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'enroll-form') return;
+      e.preventDefault();
+      try {
+        const res = await api.action({
+          type: 'enroll',
+          student_id: Number(document.getElementById('st-select').value),
+          subject: document.getElementById('st-subj').value.trim(),
+          amount: Number(document.getElementById('st-amt').value),
+        });
+        db = res.state;
+        showToast(res.message);
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      const pay = e.target.closest('[data-pay]');
+      if (!pay) return;
+      try {
+        const res = await api.action({ type: 'mark_paid', paymentId: Number(pay.dataset.pay) });
+        db = res.state;
+        showToast(res.message);
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    renderTopbar({
+      title: 'Online Student Enrollment System',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

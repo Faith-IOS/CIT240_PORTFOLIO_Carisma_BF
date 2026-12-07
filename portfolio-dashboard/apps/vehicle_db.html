@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Registration &amp; Parking Slot System</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="slots">Parking Slots</button>
+      <button type="button" class="tab-btn" data-tab="register">Vehicle Registration</button>
+      <button type="button" class="tab-btn" data-tab="renewals">Renewals &amp; Admin</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('vehicle_db');
+    let db = null;
+    let activeTab = 'slots';
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+      const freeSlots = db.slots.filter((s) => !s.reserved_by).length;
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Available Slots</div><div class="kpi-value">${freeSlots} / ${db.slots.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Registered Vehicles</div><div class="kpi-value">${db.registrations.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Pending Approvals</div><div class="kpi-value">${db.registrations.filter((r) => r.status === 'Pending').length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Sticker Renewals</div><div class="kpi-value">${db.renewals.length}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'slots') {
+        root.innerHTML = kpis + `
+          <section class="card" style="margin-bottom:1rem;">
+            <h2>Live Parking Slot Map (<code>parking_slots</code>)</h2>
+            <p class="muted">Persisted in SQLite from <code>vehicle_db.sql</code> schema.</p>
+            <div class="grid-3">
+              ${db.slots.map((s) => `
+                <article class="card" style="box-shadow:none;">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h3 style="margin:0;">${escapeHtml(s.slot_name)}</h3>
+                    <span class="pill pill-${s.reserved_by ? 'Occupied' : 'Available'}">${s.reserved_by ? 'Reserved' : 'Available'}</span>
+                  </div>
+                  <p class="muted" style="margin:0.5rem 0 0.85rem;">
+                    ${s.reserved_by ? `Plate: <strong>${escapeHtml(s.reserved_by)}</strong><br />Expires: ${escapeHtml(s.expires_at)}` : 'Open for campus vehicle reservation'}
+                  </p>
+                  ${s.reserved_by
+                    ? `<button type="button" class="btn btn-blush" data-release-slot="${s.id}">Release Slot</button>`
+                    : `<button type="button" class="btn btn-primary" data-reserve-slot="${s.id}">Reserve Slot</button>`}
+                </article>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      } else if (activeTab === 'register') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <form class="card" id="reg-form">
+              <h2>Register Vehicle (<code>registration_tb</code>)</h2>
+              <div class="field"><label for="vr-id">ID Number</label><input id="vr-id" required placeholder="e.g., 2026-2055" /></div>
+              <div class="field"><label for="vr-name">Owner Full Name</label><input id="vr-name" required placeholder="e.g., Sam Cruz" /></div>
+              <div class="field"><label for="vr-model">Vehicle Model</label><input id="vr-model" required placeholder="e.g., Yamaha NMAX" /></div>
+              <div class="field"><label for="vr-plate">Plate Number</label><input id="vr-plate" required placeholder="e.g., NMAX-772" /></div>
+              <button type="submit" class="btn btn-primary">Submit Registration</button>
+            </form>
+            <section class="card">
+              <h2>Vehicle Registry</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Owner</th><th>Vehicle / Plate</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${db.registrations.map((r) => `
+                      <tr>
+                        <td><strong>${escapeHtml(r.full_name)}</strong><br /><small class="muted">${escapeHtml(r.id_number)}</small></td>
+                        <td>${escapeHtml(r.vehicle_model)}<br /><code>${escapeHtml(r.plate_no)}</code></td>
+                        <td><span class="pill pill-${r.status}">${r.status}</span></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      } else {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Registration Approvals</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Plate</th><th>Owner</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.registrations.map((r) => `
+                      <tr>
+                        <td><code>${escapeHtml(r.plate_no)}</code></td>
+                        <td>${escapeHtml(r.full_name)}</td>
+                        <td><span class="pill pill-${r.status}">${r.status}</span></td>
+                        <td style="display:flex; gap:0.3rem;">
+                          <button type="button" class="btn btn-sage" data-reg-act="${r.id}:Approved" ${r.status !== 'Pending' ? 'disabled' : ''}>Approve</button>
+                          <button type="button" class="btn btn-blush" data-reg-act="${r.id}:Rejected" ${r.status !== 'Pending' ? 'disabled' : ''}>Reject</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Sticker Renewals (<code>renewal_tb</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Plate</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.renewals.map((rn) => `
+                      <tr>
+                        <td><code>${escapeHtml(rn.plate_no)}</code></td>
+                        <td>${escapeHtml(rn.expiry_date)}</td>
+                        <td><span class="pill pill-${rn.status}">${rn.status}</span></td>
+                        <td><button type="button" class="btn btn-sage" data-ren-approve="${rn.renewal_id}" ${rn.status !== 'Pending' ? 'disabled' : ''}>Approve</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'reg-form') return;
+      e.preventDefault();
+      try {
+        const res = await api.action({
+          type: 'register_vehicle',
+          id_number: document.getElementById('vr-id').value.trim(),
+          full_name: document.getElementById('vr-name').value.trim(),
+          vehicle_model: document.getElementById('vr-model').value.trim(),
+          plate_no: document.getElementById('vr-plate').value.trim(),
+        });
+        db = res.state;
+        showToast(res.message);
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      try {
+        const resBtn = e.target.closest('[data-reserve-slot]');
+        if (resBtn) {
+          const res = await api.action({ type: 'reserve_slot', slotId: Number(resBtn.dataset.reserveSlot) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const relBtn = e.target.closest('[data-release-slot]');
+        if (relBtn) {
+          const res = await api.action({ type: 'release_slot', slotId: Number(relBtn.dataset.releaseSlot) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const regAct = e.target.closest('[data-reg-act]');
+        if (regAct) {
+          const [regId, status] = regAct.dataset.regAct.split(':');
+          const res = await api.action({ type: 'reg_status', regId: Number(regId), status });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const ren = e.target.closest('[data-ren-approve]');
+        if (ren) {
+          const res = await api.action({ type: 'approve_renewal', renewalId: Number(ren.dataset.renApprove) });
+          db = res.state;
+          showToast(res.message);
+          render();
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    renderTopbar({
+      title: 'Vehicle Registration & Parking Slots',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

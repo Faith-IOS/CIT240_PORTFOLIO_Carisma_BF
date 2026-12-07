@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boarding House Booking System (BBS)</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="tenant">Tenant Portal</button>
+      <button type="button" class="tab-btn" data-tab="landlord">Landlord &amp; Admin</button>
+      <button type="button" class="tab-btn" data-tab="notifications">Notifications</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('bbs');
+    let db = null;
+    let activeTab = 'tenant';
+    let filterStatus = 'All';
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+      const availableRooms = db.rooms.filter((r) => r.status === 'Available').length;
+      const pendingBookings = db.bookings.filter((b) => b.status === 'Pending').length;
+
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Boardinghouses</div><div class="kpi-value">${db.boardinghouses.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Available Rooms</div><div class="kpi-value">${availableRooms}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Pending Bookings</div><div class="kpi-value">${pendingBookings}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Notifications</div><div class="kpi-value">${db.notifications.length}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'tenant') {
+        const approvedIds = new Set(db.boardinghouses.filter((b) => b.status === 'Approved').map((b) => b.bh_id));
+        const rooms = db.rooms.filter((r) => approvedIds.has(r.bh_id) && (filterStatus === 'All' || r.status === filterStatus));
+        root.innerHTML = kpis + `
+          <div class="card" style="margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+            <div>
+              <h2>Browse Approved Boardinghouses &amp; Rooms</h2>
+              <p class="muted" style="margin:0;">Persisted in SQLite from <code>bbs.sql</code> schema</p>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              ${['All', 'Available', 'Occupied'].map((s) => `<button type="button" class="tab-btn ${filterStatus === s ? 'is-active' : ''}" data-filter="${s}">${s}</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid-3">
+            ${rooms.map((r) => {
+              const bh = db.boardinghouses.find((b) => b.bh_id === r.bh_id);
+              const full = r.occupied_beds >= r.capacity;
+              return `
+                <article class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                    <strong>${escapeHtml(bh.bh_name)}</strong>
+                    <span class="pill pill-${r.status}">${r.status}</span>
+                  </div>
+                  <h3>${escapeHtml(r.room_number)} · ₱${Number(r.price).toLocaleString()}/mo</h3>
+                  <p class="muted">${escapeHtml(bh.bh_address)}</p>
+                  <p style="font-size:0.85rem;">Beds occupied: <strong>${r.occupied_beds} / ${r.capacity}</strong><br />Amenities: ${escapeHtml(r.amenities)}</p>
+                  <button type="button" class="btn btn-primary" data-book-room="${r.room_id}" ${full ? 'disabled' : ''}>
+                    ${full ? 'Room Full' : 'Request Bed Booking'}
+                  </button>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (activeTab === 'landlord') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Booking Requests Queue</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Tenant</th><th>Room</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.bookings.map((b) => {
+                      const room = db.rooms.find((r) => r.room_id === b.room_id);
+                      return `
+                        <tr>
+                          <td>#${b.booking_id}</td>
+                          <td>${escapeHtml(b.tenant_name)}</td>
+                          <td>${escapeHtml(room ? room.room_number : b.room_id)}</td>
+                          <td><span class="pill pill-${b.status}">${b.status}</span></td>
+                          <td style="display:flex; gap:0.3rem;">
+                            <button type="button" class="btn btn-sage" data-booking-act="${b.booking_id}:Approved" ${b.status !== 'Pending' ? 'disabled' : ''}>Approve</button>
+                            <button type="button" class="btn btn-blush" data-booking-act="${b.booking_id}:Declined" ${b.status !== 'Pending' ? 'disabled' : ''}>Decline</button>
+                          </td>
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Boardinghouse Approvals (Admin)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.boardinghouses.map((bh) => `
+                      <tr>
+                        <td><strong>${escapeHtml(bh.bh_name)}</strong><br /><small class="muted">${escapeHtml(bh.bh_address)}</small></td>
+                        <td><span class="pill pill-${bh.status}">${bh.status}</span></td>
+                        <td>
+                          ${bh.status === 'Pending'
+                            ? `<button type="button" class="btn btn-sage" data-bh-approve="${bh.bh_id}">Approve</button>`
+                            : '<span class="muted">Reviewed</span>'}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      } else {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <h2>Notifications Log (<code>notifications</code>)</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Audience</th><th>Title</th><th>Message</th></tr></thead>
+                <tbody>
+                  ${db.notifications.map((n) => `
+                    <tr>
+                      <td><span class="pill pill-Pending">${escapeHtml(n.user_type)}</span></td>
+                      <td><strong>${escapeHtml(n.title)}</strong></td>
+                      <td>${escapeHtml(n.message)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      const filterBtn = e.target.closest('[data-filter]');
+      if (filterBtn) {
+        filterStatus = filterBtn.dataset.filter;
+        render();
+        return;
+      }
+
+      try {
+        const bookBtn = e.target.closest('[data-book-room]');
+        if (bookBtn) {
+          const res = await api.action({ type: 'book_room', roomId: Number(bookBtn.dataset.bookRoom) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const actBtn = e.target.closest('[data-booking-act]');
+        if (actBtn) {
+          const [bookingId, status] = actBtn.dataset.bookingAct.split(':');
+          const res = await api.action({ type: 'booking_status', bookingId: Number(bookingId), status });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const bhBtn = e.target.closest('[data-bh-approve]');
+        if (bhBtn) {
+          const res = await api.action({ type: 'approve_bh', bhId: Number(bhBtn.dataset.bhApprove) });
+          db = res.state;
+          showToast(res.message);
+          render();
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    renderTopbar({
+      title: 'Boarding House Booking System (BBS)',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

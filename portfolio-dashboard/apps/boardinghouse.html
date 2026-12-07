@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boarding House Management System</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="rooms">Rooms</button>
+      <button type="button" class="tab-btn" data-tab="tenants">Tenants</button>
+      <button type="button" class="tab-btn" data-tab="payments">Payments</button>
+      <button type="button" class="tab-btn" data-tab="maintenance">Maintenance</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('boardinghouse');
+    let db = null;
+    let activeTab = 'rooms';
+
+    function roomStatusClass(status) {
+      return status === 'Occupied' ? 'Occupied' : 'Available';
+    }
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+
+      const totalRooms = db.rooms.length;
+      const availRooms = db.rooms.filter(r => r.status === 'Available').length;
+      const occupiedRooms = db.rooms.filter(r => r.status === 'Occupied').length;
+      const totalPaid = db.payments.reduce((s, p) => s + (p.status === 'Paid' ? p.amount : 0), 0);
+      const openMaint = db.maintenance.filter(m => m.status === 'Open').length;
+
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Rooms</div><div class="kpi-value">${totalRooms}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Available</div><div class="kpi-value">${availRooms}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Occupied</div><div class="kpi-value">${occupiedRooms}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Collected</div><div class="kpi-value">₱${totalPaid.toLocaleString()}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Open Requests</div><div class="kpi-value">${openMaint}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'rooms') {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.75rem;">
+              <div>
+                <h2>Room Directory</h2>
+                <p class="muted" style="margin:0;">Assign an available room to a registered tenant below.</p>
+              </div>
+            </div>
+            <div class="grid-3">
+              ${db.rooms.map(r => {
+                const rental = db.rentals.find(re => re.room_id === r.id && re.status === 'Active');
+                const tenant = rental ? db.tenants.find(t => t.id === rental.tenant_id) : null;
+                return `
+                  <article class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                      <strong>Room ${escapeHtml(r.room_number)}</strong>
+                      <span class="pill pill-${roomStatusClass(r.status)}">${r.status}</span>
+                    </div>
+                    <p style="font-size:0.85rem; margin-bottom:0.4rem;">Floor: ${escapeHtml(r.floor)} · Capacity: ${r.capacity} pax</p>
+                    <p style="font-size:0.85rem; margin-bottom:0.4rem;">Rate: <strong>₱${Number(r.price).toLocaleString()}/mo</strong></p>
+                    <p style="font-size:0.82rem; color:var(--muted);">Amenities: ${escapeHtml(r.amenities)}</p>
+                    ${tenant ? `<p style="font-size:0.82rem; margin-top:0.5rem;">Tenant: <strong>${escapeHtml(tenant.name)}</strong></p>` : ''}
+                    ${r.status === 'Available' && db.tenants.length > 0 ? `
+                      <div style="display:flex; gap:0.4rem; margin-top:0.75rem; flex-wrap:wrap; align-items:center;">
+                        <select id="tenant-sel-${r.id}" class="form-select" style="flex:1; min-width:120px; padding:0.35rem 0.5rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.83rem;">
+                          ${db.tenants.filter(t => !db.rentals.find(re => re.tenant_id === t.id && re.status === 'Active')).map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}
+                        </select>
+                        <button type="button" class="btn btn-sage" data-assign-room="${r.id}">Assign</button>
+                      </div>` : ''}
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+
+      } else if (activeTab === 'tenants') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Registered Tenants</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${db.tenants.map(t => `
+                      <tr>
+                        <td>#${t.id}</td>
+                        <td><strong>${escapeHtml(t.name)}</strong></td>
+                        <td>${escapeHtml(t.contact)}</td>
+                        <td><span class="pill pill-${t.status === 'Active' ? 'Approved' : 'Pending'}">${t.status}</span></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Add New Tenant</h2>
+              <form id="add-tenant-form" style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+                <input type="text" id="t-name" placeholder="Full Name *" required style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;" />
+                <input type="text" id="t-contact" placeholder="Contact Number *" required style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;" />
+                <input type="email" id="t-email" placeholder="Email *" required style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;" />
+                <button type="submit" class="btn btn-primary">Add Tenant</button>
+              </form>
+            </section>
+          </div>
+        `;
+
+      } else if (activeTab === 'payments') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Payment History</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Rental</th><th>Amount</th><th>Date</th><th>Notes</th></tr></thead>
+                  <tbody>
+                    ${db.payments.map(p => `
+                      <tr>
+                        <td>#${p.id}</td>
+                        <td>Rental #${p.rental_id}</td>
+                        <td>₱${Number(p.amount).toLocaleString()}</td>
+                        <td>${p.payment_date}</td>
+                        <td>${escapeHtml(p.notes)}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Record Payment</h2>
+              <form id="add-payment-form" style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+                <select id="pay-rental" style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;">
+                  ${db.rentals.filter(r => r.status === 'Active').map(r => {
+                    const tenant = db.tenants.find(t => t.id === r.tenant_id);
+                    const room = db.rooms.find(rm => rm.id === r.room_id);
+                    return `<option value="${r.id}">Rental #${r.id} · ${tenant ? tenant.name : ''} · Room ${room ? room.room_number : ''} · ₱${Number(r.monthly_rent).toLocaleString()}</option>`;
+                  }).join('')}
+                </select>
+                <input type="text" id="pay-notes" placeholder="Notes (e.g. December rent)" style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;" />
+                <button type="submit" class="btn btn-primary">Record Payment</button>
+              </form>
+            </section>
+          </div>
+        `;
+
+      } else if (activeTab === 'maintenance') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Maintenance Requests</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Room</th><th>Issue</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${db.maintenance.map(m => {
+                      const room = db.rooms.find(r => r.id === m.room_id);
+                      return `
+                        <tr>
+                          <td>#${m.id}</td>
+                          <td>Room ${room ? escapeHtml(room.room_number) : m.room_id}</td>
+                          <td>${escapeHtml(m.issue)}</td>
+                          <td><span class="pill pill-${m.priority === 'High' ? 'Occupied' : 'Pending'}">${m.priority}</span></td>
+                          <td><span class="pill pill-${m.status === 'Resolved' ? 'Approved' : 'Pending'}">${m.status}</span></td>
+                          <td>
+                            ${m.status === 'Open' ? `<button type="button" class="btn btn-sage" data-resolve="${m.id}">Resolve</button>` : '<span class="muted">Done</span>'}
+                          </td>
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>File New Request</h2>
+              <form id="add-maint-form" style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+                <select id="maint-room" style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;">
+                  ${db.rooms.map(r => `<option value="${r.id}">Room ${escapeHtml(r.room_number)}</option>`).join('')}
+                </select>
+                <select id="maint-tenant" style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;">
+                  ${db.tenants.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}
+                </select>
+                <input type="text" id="maint-issue" placeholder="Describe the issue *" required style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;" />
+                <select id="maint-priority" style="padding:0.5rem 0.75rem; border-radius:8px; border:1.5px solid var(--border); font-size:0.9rem;">
+                  <option value="Normal">Normal Priority</option>
+                  <option value="High">High Priority</option>
+                  <option value="Low">Low Priority</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Submit Request</button>
+              </form>
+            </section>
+          </div>
+        `;
+      }
+
+      // Re-attach form listeners after render
+      const tenantForm = document.getElementById('add-tenant-form');
+      if (tenantForm) {
+        tenantForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('t-name').value.trim();
+          const contact = document.getElementById('t-contact').value.trim();
+          const email = document.getElementById('t-email').value.trim();
+          if (!name || !contact || !email) return showToast('Please fill in all fields.');
+          try {
+            const res = await api.action({ type: 'add_tenant', name, contact, email });
+            db = res.state;
+            render();
+            showToast(res.message);
+          } catch (err) { showToast(err.message); }
+        });
+      }
+
+      const payForm = document.getElementById('add-payment-form');
+      if (payForm) {
+        payForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const rentalId = Number(document.getElementById('pay-rental').value);
+          const notes = document.getElementById('pay-notes').value.trim() || 'Monthly rent payment';
+          try {
+            const res = await api.action({ type: 'add_payment', rentalId, notes });
+            db = res.state;
+            render();
+            showToast(res.message);
+          } catch (err) { showToast(err.message); }
+        });
+      }
+
+      const maintForm = document.getElementById('add-maint-form');
+      if (maintForm) {
+        maintForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const roomId = Number(document.getElementById('maint-room').value);
+          const tenantId = Number(document.getElementById('maint-tenant').value);
+          const issue = document.getElementById('maint-issue').value.trim();
+          const priority = document.getElementById('maint-priority').value;
+          if (!issue) return showToast('Please describe the issue.');
+          try {
+            const res = await api.action({ type: 'add_maintenance', roomId, tenantId, issue, priority });
+            db = res.state;
+            render();
+            showToast(res.message);
+          } catch (err) { showToast(err.message); }
+        });
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      const resolveBtn = e.target.closest('[data-resolve]');
+      if (resolveBtn) {
+        try {
+          const res = await api.action({ type: 'resolve_maintenance', requestId: Number(resolveBtn.dataset.resolve) });
+          db = res.state;
+          showToast(res.message);
+          render();
+        } catch (err) { showToast(err.message); }
+        return;
+      }
+
+      const assignBtn = e.target.closest('[data-assign-room]');
+      if (assignBtn) {
+        const roomId = Number(assignBtn.dataset.assignRoom);
+        const sel = document.getElementById(`tenant-sel-${roomId}`);
+        const tenantId = sel ? Number(sel.value) : null;
+        if (!tenantId) return showToast('Please select a tenant first.');
+        try {
+          const res = await api.action({ type: 'assign_room', roomId, tenantId });
+          db = res.state;
+          showToast(res.message);
+          render();
+        } catch (err) { showToast(err.message); }
+      }
+    });
+
+    renderTopbar({
+      title: 'Boarding House Management System',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

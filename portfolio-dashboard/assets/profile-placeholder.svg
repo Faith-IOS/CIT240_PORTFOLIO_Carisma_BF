@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 480" role="img" aria-labelledby="placeholderTitle placeholderDesc">
+  <title id="placeholderTitle">Profile Photo Placeholder</title>
+  <desc id="placeholderDesc">Minimalist pastel portrait placeholder awaiting user photo</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EAE4F7" />
+      <stop offset="52%" stop-color="#FBE8EE" />
+      <stop offset="100%" stop-color="#E6EFE8" />
+    </linearGradient>
+    <linearGradient id="coatGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B8A4E3" />
+      <stop offset="100%" stop-color="#8C77C2" />
+    </linearGradient>
+    <linearGradient id="skinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F9E3D8" />
+      <stop offset="100%" stop-color="#EFCBB8" />
+    </linearGradient>
+  </defs>
+
+  <rect width="420" height="480" rx="32" fill="url(#bgGrad)" />
+
+  <!-- Soft background organic shapes -->
+  <circle cx="88" cy="108" r="56" fill="#FFFFFF" opacity="0.52" />
+  <circle cx="340" cy="368" r="74" fill="#FFFFFF" opacity="0.45" />
+  <circle cx="328" cy="96" r="24" fill="#E8A6BD" opacity="0.28" />
+
+  <!-- Tiny sparkle accents -->
+  <path d="M92 346 L96 356 L106 360 L96 364 L92 374 L88 364 L78 360 L88 356 Z" fill="#8C77C2" opacity="0.55" />
+  <path d="M336 142 L339 149 L346 152 L339 155 L336 162 L333 155 L326 152 L333 149 Z" fill="#6F9A7A" opacity="0.6" />
+
+  <!-- Minimalist silhouette portrait -->
+  <path d="M104 446 C104 352, 152 314, 210 314 C268 314, 316 352, 316 446 Z" fill="url(#coatGrad)" opacity="0.92" />
+  <path d="M174 316 Q210 344 246 316 L246 352 Q210 374 174 352 Z" fill="#FFFDF9" opacity="0.88" />
+  <rect x="190" y="274" width="40" height="46" rx="18" fill="url(#skinGrad)" />
+  <circle cx="210" cy="216" r="64" fill="#574D68" opacity="0.85" />
+  <circle cx="210" cy="224" r="54" fill="url(#skinGrad)" />
+  <path d="M154 214 C156 164, 198 150, 224 156 C252 162, 266 184, 266 218 C252 194, 232 186, 206 188 C182 190, 168 198, 154 214 Z" fill="#574D68" opacity="0.88" />
+
+  <!-- Gentle badge prompt -->
+  <rect x="78" y="392" width="264" height="48" rx="24" fill="#FFFDF9" opacity="0.92" />
+  <text x="210" y="421" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600" fill="#575264">
+    Replace with your photo (assets/profile.jpg)
+  </text>
+</svg>

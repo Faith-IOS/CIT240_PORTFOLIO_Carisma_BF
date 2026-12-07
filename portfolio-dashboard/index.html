@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="Personal portfolio for Open Source Programming — BSIT student showcasing interactive web & database systems." />
+  <title>BSIT Open Source Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="Portfolio Home">
+        <span class="brand-badge" aria-hidden="true">✦</span>
+        <span class="brand-text">Open Source Portfolio</span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav"
+        aria-label="Toggle navigation menu">
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Primary navigation">
+        <a href="#about" class="nav-link">About</a>
+        <a href="#projects" class="nav-link">Projects</a>
+        <a href="./cebu-tour.html" class="nav-link">Cebu Tour</a>
+        <a href="#contact" class="nav-link">Contacts</a>
+        <a href="#guide" class="nav-link">Run Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Hero -->
+    <section class="hero section" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy reveal">
+          <span class="eyebrow-pill">
+            <span class="pill-dot" aria-hidden="true"></span>
+            Open Source Programming · BSIT Portfolio
+          </span>
+          <h1 id="hero-title" class="hero-title">
+            Thoughtful systems, clean data design, and practical learning projects.
+          </h1>
+          <p class="hero-subtitle">
+            A curated showcase of academic and open-source projects—open any project to interact with its live web
+            interface or inspect the underlying database schema, views, and triggers.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#projects" class="btn btn-primary">Explore Projects</a>
+            <a href="./cebu-tour.html" class="btn btn-soft">Cebu Tour Journal ✈</a>
+            <a href="#about" class="btn btn-ghost">About Me</a>
+            <a href="#contact" class="btn btn-ghost">Contacts</a>
+          </div>
+        </div>
+
+        <aside class="hero-stats-card reveal" aria-label="Portfolio overview metrics">
+          <div class="stats-header">
+            <span class="stats-sparkle" aria-hidden="true">✿</span>
+            <span>Portfolio Snapshot</span>
+          </div>
+          <dl class="stats-grid" id="hero-stats-grid">
+            <!-- Populated dynamically from project metadata -->
+          </dl>
+          <p class="stats-footnote">
+            Every project opens as an interactive web app powered by its real workspace database schema.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Two-Column About Me -->
+    <section class="about section" id="about" aria-labelledby="about-title">
+      <div class="container about-grid">
+        <div class="about-card reveal">
+          <span class="section-tag tag-lavender">About Me</span>
+          <h2 id="about-title" class="section-title">Hello! I'm Beverly Faith P. Carisma a BSIT student.</h2>
+          <p class="about-bio">
+            I'm a Bachelor of Science in Information Technology student who enjoys learning, exploring new technologies,
+            and turning ideas into practical projects. Through my academic journey, I've gained experience in research,
+            documentation, and project development while strengthening my problem-solving, collaboration, and technical
+            skills. I'm always eager to learn, improve, and create meaningful digital experiences.
+          </p>
+
+          <div class="about-highlights" aria-label="Core academic strengths">
+            <span class="soft-chip chip-sage">Research &amp; Documentation</span>
+            <span class="soft-chip chip-lavender">Project Development</span>
+            <span class="soft-chip chip-blush">Problem-Solving</span>
+            <span class="soft-chip chip-cream">Collaboration</span>
+          </div>
+        </div>
+
+        <div class="portrait-column reveal">
+          <div class="portrait-frame-wrap">
+            <div class="portrait-aura portrait-aura-1" aria-hidden="true"></div>
+            <div class="portrait-aura portrait-aura-2" aria-hidden="true"></div>
+            <div class="portrait-deco-badge" aria-hidden="true">BSIT ✦</div>
+
+            <figure class="portrait-frame">
+              <!--
+                PROFILE PHOTO:
+                Replace portfolio-dashboard/assets/profile.jpg anytime to update your portrait.
+              -->
+              <img id="profile-photo" src="./assets/profile.jpg" data-placeholder="./assets/profile.jpg"
+                alt="Portrait of the BSIT student portfolio owner" class="portrait-img" />
+              <figcaption class="portrait-caption">
+                <span>BSIT Student · Portfolio</span>
+                <div class="portrait-controls">
+                  <label for="photo-preview-input" class="btn-mini"
+                    title="Preview a different photo locally in your browser without uploading">
+                    Change Preview
+                  </label>
+                  <input id="photo-preview-input" type="file" accept="image/*" class="sr-only" />
+                  <button type="button" id="photo-reset-btn" class="btn-mini btn-mini-ghost" hidden>
+                    Reset
+                  </button>
+                </div>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Project Showcase -->
+    <section class="projects section" id="projects" aria-labelledby="projects-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-tag tag-blush">Project Showcase</span>
+            <h2 id="projects-title" class="section-title">Interactive Portfolio Projects</h2>
+            <p class="section-desc">
+              Filter by category or search below. Click <strong>Open Live App</strong> on any card to launch it, or
+              click <strong>Explore</strong> to inspect its architecture and interact with its inline <strong>Live Preview</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="projects-toolbar reveal" role="region" aria-label="Filter and search projects">
+          <div class="filter-pills" id="category-filters" role="group" aria-label="Project category filters">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="search-box">
+            <label for="project-search" class="sr-only">Search projects or tables</label>
+            <input type="search" id="project-search" class="search-input" placeholder="Search projects or features..."
+              autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="projects-grid" id="projects-grid" aria-live="polite">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Contacts Section -->
+    <section class="contact section" id="contact" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag tag-sage">Contacts</span>
+          <h2 id="contact-title" class="section-title">Let's Connect &amp; Collaborate</h2>
+          <p class="section-desc">
+            Open to academic collaborations, open-source programming projects, and learning opportunities.
+          </p>
+        </div>
+
+        <div class="contact-grid">
+          <div class="contact-cards reveal">
+            <!-- Update href / text below with your real email, GitHub, and LinkedIn -->
+            <article class="contact-card">
+              <div class="contact-icon icon-lavender" aria-hidden="true">✉</div>
+              <div class="contact-info">
+                <h3>Email</h3>
+                <p class="contact-value" id="contact-email-text">beverlyfaith.carisma@wvsu.edu.ph</p>
+                <div class="contact-card-actions">
+                  <a href="mailto:beverlyfaith.carisma@wvsu.edu.ph" class="btn-mini">Send Email</a>
+                  <button type="button" class="btn-mini btn-mini-ghost" id="copy-email-btn">Copy</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="contact-card">
+              <div class="contact-icon icon-blush" aria-hidden="true">⌘</div>
+              <div class="contact-info">
+                <h3>GitHub</h3>
+                <p class="contact-value">github.com/Faith-IOS</p>
+                <div class="contact-card-actions">
+                  <a href="https://github.com/Faith-IOS" target="_blank" rel="noopener noreferrer" class="btn-mini">View Profile
+                    ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <article class="contact-card">
+              <div class="contact-icon icon-sage" aria-hidden="true">in</div>
+              <div class="contact-info">
+                <h3>LinkedIn</h3>
+                <p class="contact-value">linkedin.com/in/beverlyfaith-carisma-442334452</p>
+                <div class="contact-card-actions">
+                  <a href="https://www.linkedin.com/in/beverlyfaith-carisma-442334452" target="_blank" rel="noopener noreferrer" class="btn-mini">Connect
+                    ↗</a>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <form class="contact-form-card reveal" id="contact-form" novalidate>
+            <h3>Send a Quick Message</h3>
+            <p class="form-subtitle">Leave a note about a project or collaboration idea.</p>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="sender-name">Your Name</label>
+                <input id="sender-name" name="name" type="text" required placeholder="e.g., Alex Rivera" />
+              </div>
+              <div class="form-field">
+                <label for="sender-email">Email Address</label>
+                <input id="sender-email" name="email" type="email" required placeholder="you@example.com" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="message-subject">Subject</label>
+              <input id="message-subject" name="subject" type="text" required
+                placeholder="Project inquiry or collaboration" />
+            </div>
+
+            <div class="form-field">
+              <label for="message-body">Message</label>
+              <textarea id="message-body" name="message" rows="4" required
+                placeholder="Write your message here..."></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Send Message</button>
+              <p class="form-status" id="contact-form-status" role="status" aria-live="polite"></p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Run & Access Guide -->
+    <section class="guide section" id="guide" aria-labelledby="guide-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag tag-lavender">Setup &amp; Usage</span>
+          <h2 id="guide-title" class="section-title">Running the Dashboard &amp; Accessing Projects</h2>
+        </div>
+
+        <div class="guide-grid">
+          <article class="guide-card reveal">
+            <h3>1. Run This Portfolio Dashboard</h3>
+            <p>Run either command inside the separate dashboard folder
+              (<code>c:\portfoliokaysirbilly\portfolio-dashboard</code>):</p>
+            <pre><code>cd portfolio-dashboard
+node server.js
+# or
+python -m http.server 8080</code></pre>
+            <p class="guide-note">Then open <code>http://127.0.0.1:8080</code> in your browser.</p>
+          </article>
+
+          <article class="guide-card reveal">
+            <h3>2. Update Contacts &amp; Photo</h3>
+            <p>Replace <code>portfolio-dashboard/assets/profile.jpg</code> to change your portrait, and update your
+              Email, GitHub, and LinkedIn links in the <code>#contact</code> section of <code>index.html</code>.</p>
+          </article>
+
+          <article class="guide-card reveal">
+            <h3>3. Open Any Live Project</h3>
+            <p>Each project card links to its standalone interactive web app inside
+              <code>portfolio-dashboard/apps/</code>, modeled directly after the tables and workflows in its workspace
+              folder.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>BSIT Open Source Programming Portfolio · Built with HTML, CSS &amp; modular ES6 JavaScript.</p>
+      <a href="#top" class="back-to-top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <!-- Interactive Project & Schema Explorer Modal -->
+  <div class="modal-backdrop" id="project-modal-backdrop" hidden aria-hidden="true">
+    <div class="modal-dialog" id="project-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+      tabindex="-1">
+      <header class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-folder-badge" id="modal-folder-badge"></span>
+          <h2 id="modal-title" class="modal-title"></h2>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="modal-launch-link"
+            style="padding:0.45rem 0.95rem; font-size:0.84rem;">
+            Open Live App ↗
+          </a>
+          <button type="button" class="modal-close" id="modal-close" aria-label="Close project explorer">
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <div class="modal-tabs" role="tablist" aria-label="Project details sections">
+        <button type="button" role="tab" class="modal-tab is-active" data-tab="overview" aria-selected="true">
+          Overview &amp; Features
+        </button>
+        <button type="button" role="tab" class="modal-tab" data-tab="preview" aria-selected="false">
+          Live Preview
+        </button>
+        <button type="button" role="tab" class="modal-tab" data-tab="schema" id="modal-tab-schema" aria-selected="false">
+          Schema &amp; Architecture
+        </button>
+        <button type="button" role="tab" class="modal-tab" data-tab="sql" id="modal-tab-sql" aria-selected="false">
+          Tech &amp; Config
+        </button>
+      </div>
+
+      <div class="modal-body" id="modal-body">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+
+</html>

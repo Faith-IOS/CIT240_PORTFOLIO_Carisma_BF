@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event &amp; Catering Management System</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+  <main class="container">
+    <div class="tabs" id="view-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="builder">Book Event</button>
+      <button type="button" class="tab-btn" data-tab="bookings">Bookings &amp; Views</button>
+      <button type="button" class="tab-btn" data-tab="catering">Catering Orders</button>
+      <button type="button" class="tab-btn" data-tab="users">Users &amp; Trigger Guard</button>
+    </div>
+    <div id="app-root"><div class="card">Connecting to database...</div></div>
+  </main>
+
+  <script type="module">
+    import { connectAppApi, escapeHtml, renderTopbar, showToast } from './app-shell.js';
+
+    const api = connectAppApi('event_management');
+    let db = null;
+    let activeTab = 'builder';
+
+    function render() {
+      if (!db) return;
+      const root = document.getElementById('app-root');
+      const kpis = `
+        <section class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Events Booked</div><div class="kpi-value">${db.bookings.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Venues &amp; Themes</div><div class="kpi-value">${db.venues.length + db.themes.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Catering Orders</div><div class="kpi-value">${db.orders.length}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Active Users</div><div class="kpi-value">${db.users.length}</div></div>
+        </section>
+      `;
+
+      if (activeTab === 'builder') {
+        root.innerHTML = kpis + `
+          <form class="card" id="event-book-form">
+            <h2>Event &amp; Venue Booking Builder</h2>
+            <p class="muted">Persisted in SQLite from <code>event_management (1).sql</code> schema.</p>
+            <div class="grid-2">
+              <div class="field"><label for="ev-name">Event Name</label><input id="ev-name" required placeholder="e.g., Graduation Dinner" /></div>
+              <div class="field"><label for="ev-guests">Guest Count</label><input id="ev-guests" type="number" min="10" max="300" value="80" required /></div>
+              <div class="field"><label for="ev-date">Event Date</label><input id="ev-date" type="date" value="2026-12-20" required /></div>
+              <div class="field"><label for="ev-time">Event Time</label><input id="ev-time" type="time" value="17:30" required /></div>
+              <div class="field"><label for="ev-venue">Venue</label>
+                <select id="ev-venue">${db.venues.map((v) => `<option value="${v.venue_id}">${escapeHtml(v.venue_name)} (Cap ${v.capacity}) — ₱${Number(v.price).toLocaleString()}</option>`).join('')}</select>
+              </div>
+              <div class="field"><label for="ev-theme">Theme</label>
+                <select id="ev-theme">${db.themes.map((t) => `<option value="${t.theme_id}">${escapeHtml(t.theme_name)} — ₱${Number(t.price).toLocaleString()}</option>`).join('')}</select>
+              </div>
+              <div class="field"><label for="ev-service">Service Inclusion</label>
+                <select id="ev-service">${db.services.map((s) => `<option value="${s.service_id}">${escapeHtml(s.service_name)} — ₱${Number(s.rate).toLocaleString()}</option>`).join('')}</select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Confirm Event Booking</button>
+          </form>
+        `;
+      } else if (activeTab === 'bookings') {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <h2><code>booking_details</code> View Preview</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Event</th><th>Date</th><th>Venue</th><th>Theme</th><th>Service</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${db.bookings.map((b) => {
+                    const v = db.venues.find((x) => x.venue_id === b.venue_id);
+                    const t = db.themes.find((x) => x.theme_id === b.theme_id);
+                    const s = db.services.find((x) => x.service_id === b.service_id);
+                    return `
+                      <tr>
+                        <td><strong>${escapeHtml(b.event_name)}</strong><br /><small class="muted">${b.guest_count} guests</small></td>
+                        <td>${escapeHtml(b.event_date)} ${escapeHtml(b.event_time)}</td>
+                        <td>${escapeHtml(v?.venue_name || '')}</td>
+                        <td>${escapeHtml(t?.theme_name || '')}</td>
+                        <td>${escapeHtml(s?.service_name || '')}</td>
+                        <td>₱${Number(b.total_price).toLocaleString()}</td>
+                        <td><span class="pill pill-${b.status}">${b.status}</span></td>
+                        <td>
+                          ${b.status === 'pending'
+                            ? `<button type="button" class="btn btn-sage" data-confirm-event="${b.event_id}">Confirm</button>`
+                            : '<span class="muted">Done</span>'}
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      } else if (activeTab === 'catering') {
+        root.innerHTML = kpis + `
+          <div class="grid-2">
+            <section class="card">
+              <h2>Catering Menu (<code>catering_menus</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Dish</th><th>Meal Type</th><th>Price</th><th>Order</th></tr></thead>
+                  <tbody>
+                    ${db.menus.map((m) => `
+                      <tr>
+                        <td><strong>${escapeHtml(m.menu_name)}</strong></td>
+                        <td>${escapeHtml(m.meal_type)}</td>
+                        <td>₱${m.price}</td>
+                        <td><button type="button" class="btn btn-primary" data-order-menu="${m.id}">Add Order</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Orders Queue (<code>orders</code>)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Type</th><th>Amount</th><th>Status</th><th>Advance</th></tr></thead>
+                  <tbody>
+                    ${db.orders.map((o) => `
+                      <tr>
+                        <td>#${o.order_id}</td>
+                        <td>${escapeHtml(o.order_type)}</td>
+                        <td>₱${Number(o.total_amount).toLocaleString()}</td>
+                        <td><span class="pill pill-${o.status}">${o.status}</span></td>
+                        <td><button type="button" class="btn btn-sage" data-next-order="${o.order_id}" ${o.status === 'Completed' ? 'disabled' : ''}>Next Stage</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      } else {
+        root.innerHTML = kpis + `
+          <section class="card">
+            <h2>Users &amp; <code>prevent_admin_delete</code> SQLite Trigger</h2>
+            <p class="muted">Real SQL <code>BEFORE DELETE</code> trigger active in SQLite: deleting an <code>admin</code> raises an abort error.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${db.users.map((u) => `
+                    <tr>
+                      <td><strong>${escapeHtml(u.full_name)}</strong></td>
+                      <td>${escapeHtml(u.email)}</td>
+                      <td><code>${escapeHtml(u.role)}</code></td>
+                      <td><button type="button" class="btn btn-blush" data-del-user="${u.user_id}">Delete User</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+    }
+
+    document.getElementById('view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+
+    document.getElementById('app-root').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'event-book-form') return;
+      e.preventDefault();
+      try {
+        const res = await api.action({
+          type: 'create_event',
+          event_name: document.getElementById('ev-name').value.trim(),
+          guest_count: Number(document.getElementById('ev-guests').value),
+          event_date: document.getElementById('ev-date').value,
+          event_time: document.getElementById('ev-time').value,
+          venue_id: Number(document.getElementById('ev-venue').value),
+          theme_id: Number(document.getElementById('ev-theme').value),
+          service_id: Number(document.getElementById('ev-service').value),
+        });
+        db = res.state;
+        showToast(res.message);
+        activeTab = 'bookings';
+        document.querySelectorAll('#view-tabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === 'bookings'));
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('click', async (e) => {
+      try {
+        const conf = e.target.closest('[data-confirm-event]');
+        if (conf) {
+          const res = await api.action({ type: 'confirm_event', eventId: Number(conf.dataset.confirmEvent) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const ord = e.target.closest('[data-order-menu]');
+        if (ord) {
+          const res = await api.action({ type: 'order_menu', menuId: Number(ord.dataset.orderMenu) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const nxt = e.target.closest('[data-next-order]');
+        if (nxt) {
+          const res = await api.action({ type: 'next_order', orderId: Number(nxt.dataset.nextOrder) });
+          db = res.state;
+          showToast(res.message);
+          render();
+          return;
+        }
+
+        const del = e.target.closest('[data-del-user]');
+        if (del) {
+          const res = await api.action({ type: 'delete_user', userId: Number(del.dataset.delUser) });
+          db = res.state;
+          showToast(res.message);
+          render();
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    renderTopbar({
+      title: 'Event & Catering Management System',
+      badge: 'SQLite Live DB',
+      onReset: async () => {
+        const res = await api.reset();
+        db = res.state;
+        render();
+      },
+    });
+
+    db = await api.load();
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beverly Faith · Creative Web Portfolio</title>
+  <link rel="stylesheet" href="./app-shell.css" />
+  <style>
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; }
+    .embed-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 0.75rem 1rem 1rem;
+      width: min(1320px, 100%);
+      margin-inline: auto;
+      gap: 0.65rem;
+    }
+    .embed-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.6rem 0.95rem;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+    }
+    .embed-frame {
+      flex: 1;
+      width: 100%;
+      min-height: 76vh;
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      background: #0b0d14;
+      box-shadow: var(--shadow-soft);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+
+  <main class="embed-shell">
+    <div class="embed-bar">
+      <span>
+        Live embedded view of your original <code>/portfolio</code> site — try switching themes (Cosmic Dark, Cyber Emerald, Clean Light),
+        clicking skill tabs, and filtering work below.
+      </span>
+      <a href="/projects/portfolio/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+        Open Fullscreen ↗
+      </a>
+    </div>
+
+    <iframe
+      src="/projects/portfolio/"
+      title="Beverly Faith Developer & Designer Portfolio"
+      class="embed-frame"
+    ></iframe>
+  </main>
+
+  <script type="module">
+    import { renderTopbar } from './app-shell.js';
+
+    renderTopbar({
+      title: 'Beverly Faith · Creative Web Portfolio',
+      badge: 'HTML5 · CSS3 · Canvas',
+    });
+  </script>
+</body>
+</html>
